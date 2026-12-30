@@ -193,15 +193,39 @@ class LlmGenie:
                 return self.save(await self.turn.checkout(self.cart, self.guards))
             return self.save(self.turn.finish("I reached the search limit. Which dish or restaurant should I focus on?", "clarification"))
         except Exception as error:
-            LOGGER.warning("AI turn failed: %s after %s model calls", type(error).__name__, self.usage["model_calls"])
+            if isinstance(error, httpx.HTTPStatusError):
+                LOGGER.warning(
+                    "AI request failed: HTTP %s after %s model calls",
+                    error.response.status_code,
+                    self.usage["model_calls"],
+                )
+            else:
+                LOGGER.warning(
+                    "AI turn failed: %s after %s model calls",
+                    type(error).__name__,
+                    self.usage["model_calls"],
+                )
+
             if self.changed and self.cart["items"]:
-                return self.save(await self.turn.checkout(self.cart, self.guards))
+                return self.save(
+                    await self.turn.checkout(self.cart, self.guards)
+                )
+
             if self.changed:
-                return self.save(self.turn.finish("Your cart is now empty.", "reply"))
+                return self.save(
+                    self.turn.finish("Your cart is now empty.", "reply")
+                )
+
             if self.cancelled:
-                return self.save(self.turn.finish("Your order was cancelled.", "reply"))
-            return self.turn.finish("The AI service is unavailable right now. Please try again shortly or use the menu buttons.",
-                                    "provider_error")
+                return self.save(
+                    self.turn.finish("Your order was cancelled.", "reply")
+                )
+
+            return self.turn.finish(
+                "The AI service is unavailable right now. "
+                "Please try again shortly or use the menu buttons.",
+                "provider_error",
+            )
 
 
 async def run_llm_genie(turn, cart, guards, fresh_search):
